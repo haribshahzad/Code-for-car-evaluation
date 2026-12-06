@@ -1,5 +1,3 @@
-from unicodedata import name
-
 import pandas as pd
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import (accuracy_score, precision_score, recall_score, f1_score, confusion_matrix, classification_report)
@@ -71,12 +69,13 @@ def print_summary():
 
 
 
-# BASLINE FOR ALWAYS PREDICTING THE MOST COMMON CLASS IN THE TRAINING DATA ("unacc")
+# BASELINE FOR ALWAYS PREDICTING THE MOST COMMON CLASS IN THE TRAINING DATA ("unacc")
 baseline=[train["class"].mode()[0]]*len(test)
 evaluate("Majority baseline", baseline)
 
 # SYSTEM 1: HANDWRITTEN RULES (IF-ELSE)
 
+# Rules for unacceptable cars
 def handwritten(car):
     if car["safety"]=="low":
         return "unacc"
@@ -84,9 +83,60 @@ def handwritten(car):
     if car["persons"]=="2":
         return "unacc"
 
-    if car(["buying"], car["maintenance"]) in [("vhigh", "vhigh"), ("vhigh","high"), ("high", "vhigh")]:
+    if (car["buying"], car["maintenance"]) in [("vhigh", "vhigh"), ("vhigh","high"), ("high", "vhigh")]:
         return "unacc"
 
     if car["safety"] == "med" and car["lug_boot"]=="small":
         return "unacc"
 
+    
+# Rules for acceptable, good and very good cars
+    cheap = car["buying"] in ("low", "med") and car["maintenance"] in ("low", "med")
+    if cheap and car["safety"] == "high" and car["lug_boot"] != "small":
+        return "vgood"
+
+    if cheap and car["safety"] == "med" and (car["buying"], car["maintenance"]) != ("med", "med"):
+        return "good"
+
+    return "acc"
+
+
+system1 = list(test.apply(handwritten, axis=1))   # one prediction per test car
+evaluate("System 1: handwritten rules", system1)
+
+
+ # SYSTEM 2: ONER (RULES LEARNED FROM THE TRAINING DATA BY COUNTING)
+def oner(data):
+    best_col = None
+    best_hits = -1
+    final_rules = {}
+    
+    for c in cols[:-1]:
+        rules = {}
+        for val in data[c].unique():
+            # grab the most common class for this value
+            sub = data[data[c] == val]
+            rules[val] = sub["class"].mode()[0]
+            
+        # check how many it got right
+        hits = sum(rules[v] == t for v, t in zip(data[c], data["class"]))
+        print(f"tried {c} -> {hits/len(data):.3f}")
+        
+        if hits > best_hits:
+            best_hits = hits
+            best_col = c
+            final_rules = rules
+            
+    return best_col, final_rules
+
+# run it
+oner_attr, oner_rules = oner(train)
+print("\nbest col:", oner_attr)
+for k, v in oner_rules.items():
+    print(f"if {oner_attr} = {k} -> {v}")
+
+# test phase
+system2 = [oner_rules[val] for val in test[oner_attr]]
+evaluate("System 2: OneR", system2)
+
+print_summary()
