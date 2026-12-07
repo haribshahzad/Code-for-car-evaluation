@@ -140,3 +140,54 @@ system2 = [oner_rules[val] for val in test[oner_attr]]
 evaluate("System 2: OneR", system2)
 
 print_summary()
+
+# Figures for the paper (saved as image files) | Claude (Anthropic) was used to help write this figure code
+import matplotlib.pyplot as plt
+
+
+counts = df["class"].value_counts().reindex(CLASSES)
+plt.figure(figsize=(6, 4))
+bars = plt.bar(CLASSES, counts)
+plt.bar_label(bars)   # write the number above each bar
+plt.xlabel("Class")
+plt.ylabel("Number of cars")
+plt.tight_layout()
+plt.savefig("figure1_class_distribution.png", dpi=200)
+plt.close()
+
+
+names = list(results.keys())
+accs = [results[n][0] for n in names]
+f1s = [results[n][2] for n in names]
+rares = [results[n][3] for n in names]
+x = list(range(len(names)))
+width = 0.25
+plt.figure(figsize=(9, 5))
+bars1 = plt.bar([i - width for i in x], accs, width, label="Accuracy")
+bars2 = plt.bar(x, f1s, width, label="Macro-F1")
+bars3 = plt.bar([i + width for i in x], rares, width, label="Rare-class recall")
+for b in (bars1, bars2, bars3):
+    plt.bar_label(b, fmt="%.2f")   # write the value above each bar, so zeros are visible
+plt.xticks(x, names)
+plt.ylabel("Score")
+plt.ylim(0, 1.05)
+plt.legend()
+plt.tight_layout()
+plt.savefig("figure2_comparison.png", dpi=200)
+plt.close()
+
+
+matrix = confusion_matrix(actual, system1, labels=CLASSES)
+plt.figure(figsize=(5, 4))
+plt.imshow(matrix, cmap="Blues")
+plt.xticks(range(len(CLASSES)), CLASSES)
+plt.yticks(range(len(CLASSES)), CLASSES)
+plt.xlabel("Predicted class")
+plt.ylabel("Actual class")
+for i in range(len(CLASSES)):
+    for j in range(len(CLASSES)):
+        plt.text(j, i, matrix[i, j], ha="center", va="center", color="white" if matrix[i, j] > matrix.max() / 2 else "black")
+plt.colorbar()
+plt.tight_layout()
+plt.savefig("figure3_confusion_system1.png", dpi=200)
+plt.close()
